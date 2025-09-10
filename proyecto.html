@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Carrera Matemática — PRO</title>
+<style>
+  :root {
+    --bg: #071027;
+    --card: #0a1a2f;
+    --accent: #38bdf8;
+    --glass: rgba(255, 255, 255, 0.05);
+    --car-size: 64px;
+  }
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: var(--bg);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    text-align: center;
+    padding: 1rem;
+  }
+  h1 {
+    color: var(--accent);
+    font-size: 2rem;
+    margin: 0.2rem 0;
+  }
+  #hud {
+    display: flex;
+    gap: 2rem;
+    margin: 1rem;
+    font-size: 1.2rem;
+  }
+  #track {
+    width: 90%;
+    max-width: 800px;
+    height: 160px;
+    background: url('https://tse1.mm.bing.net/th/id/OIP.EOiD79v51SAIDHUe3Uw1HwHaCg?rs=1&pid=ImgDetMain&o=7&rm=3') center/cover;
+    border: 3px solid var(--accent);
+    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 2rem;
+  }
+  #car {
+    position: absolute;
+    bottom: 10px;
+    left: 6%;
+    width: var(--car-size);
+    transition: left 0.6s ease;
+  }
+  #question-box {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 1rem;
+    width: 90%;
+    max-width: 600px;
+    text-align: center;
+    box-shadow: 0 0 10px var(--glass);
+  }
+  #answers {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    margin-top: 1rem;
+  }
+  #answers button {
+    padding: 0.6rem 1.2rem;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: var(--accent);
+    color: black;
+    font-weight: bold;
+    transition: transform 0.2s;
+  }
+  #answers button:hover { transform: scale(1.05); }
+  #skins {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 1rem;
+    margin: 2rem 0;
+    width: 90%;
+    max-width: 600px;
+  }
+  #skins h2 { margin-top: 0; color: var(--accent); }
+  .skin-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0.5rem 0;
+    padding: 0.5rem;
+    background: var(--glass);
+    border-radius: 8px;
+  }
+  .skin-option img {
+    height: 40px;
+  }
+  .flash {
+    animation: flash 1s ease 2;
+  }
+  @keyframes flash {
+    0%,100% { background: transparent; }
+    50% { background: var(--accent); color: black; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏎 Carrera Matemática — PRO</h1>
+  <p>Responde bien para avanzar tu coche y desbloquear skins</p>
+</header>
+
+<div id="hud">
+  <div>⭐ Puntos: <span id="score">0</span></div>
+  <div>❤️ Vidas: <span id="lives">3</span></div>
+</div>
+
+<div id="track">
+  <img id="car" src="https://cdn.pixabay.com/photo/2017/02/01/12/23/car-2030056_1280.png" alt="Carro" />
+</div>
+
+<div id="question-box">
+  <div id="question">Pregunta aquí...</div>
+  <div id="answers"></div>
+</div>
+
+<section id="skins">
+  <h2>🚗 Skins desbloqueables</h2>
+  <div id="skins-list"></div>
+</section>
+
+<script>
+/* ========= Estado del juego ========= */
+const state = {
+  score: 0,
+  lives: 3,
+  carPosPercent: 0,  // 0% = inicio, 100% = meta
+  currentSkin: 'default',
+  unlockedSkins: ['default'],
+  skinsMeta: {
+    default: { label: 'Básico', src: 'https://cdn.pixabay.com/photo/2017/02/01/12/23/car-2030056_1280.png', cost: 0, unlocked: true },
+    red: { label: 'Rojo Fuego', src: 'https://cdn-icons-png.flaticon.com/512/743/743007.png', cost: 20, unlocked: false },
+    green: { label: 'Verde Nitro', src: 'https://cdn-icons-png.flaticon.com/512/743/743008.png', cost: 40, unlocked: false },
+    blue: { label: 'Azul Rayo', src: 'https://cdn-icons-png.flaticon.com/512/743/743009.png', cost: 60, unlocked: false }
+  }
+};
+
+/* ========= Referencias ========= */
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const carEl = document.getElementById('car');
+const questionEl = document.getElementById('question');
+const answersEl = document.getElementById('answers');
+const skinsList = document.getElementById('skins-list');
+
+/* ========= Preguntas ========= */
+function getRandomQuestion() {
+  const a = Math.floor(Math.random()*10)+1;
+  const b = Math.floor(Math.random()*10)+1;
+  return {
+    q: `${a} + ${b} = ?`,
+    ans: a+b
+  };
+}
+
+/* ========= Juego ========= */
+function askQuestion() {
+  const q = getRandomQuestion();
+  questionEl.textContent = q.q;
+  answersEl.innerHTML = '';
+  let options = [q.ans];
+  while (options.length<4) {
+    let wrong = Math.floor(Math.random()*20)+1;
+    if (!options.includes(wrong)) options.push(wrong);
+  }
+  options.sort(()=>Math.random()-0.5);
+  options.forEach(opt=>{
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.onclick = ()=> checkAnswer(opt, q.ans);
+    answersEl.appendChild(btn);
+  });
+}
+
+function checkAnswer(choice, correct) {
+  if (choice === correct) handleCorrect();
+  else handleWrong();
+  askQuestion();
+}
+
+function handleCorrect() {
+  state.score++;
+  scoreEl.textContent = state.score;
+  state.carPosPercent = Math.min(100, state.carPosPercent+5);
+  updateCarPosition();
+  checkUnlocks();
+}
+
+function handleWrong() {
+  state.lives--;
+  livesEl.textContent = state.lives;
+  state.carPosPercent = Math.max(0, state.carPosPercent-3);
+  updateCarPosition();
+  if (state.lives <= 0) {
+    alert("💀 Game Over");
+    resetGame();
+  }
+}
+
+function updateCarPosition() {
+  carEl.style.left = `${6 + state.carPosPercent * 0.88}%`;
+}
+
+function resetGame() {
+  state.score=0; state.lives=3; state.carPosPercent=0;
+  scoreEl.textContent=0; livesEl.textContent=3;
+  updateCarPosition();
+}
+
+/* ========= Skins ========= */
+function renderSkins() {
+  skinsList.innerHTML = '';
+  Object.entries(state.skinsMeta).forEach(([key, meta])=>{
+    const div = document.createElement('div');
+    div.className = 'skin-option';
+    div.innerHTML = `
+      <span>${meta.label} ${meta.unlocked ? '✅' : `(${meta.cost} pts)`}</span>
+      <img src="${meta.src}">
+    `;
+    if (meta.unlocked) {
+      div.onclick = ()=> setSkin(key);
+      div.style.cursor = 'pointer';
+    }
+    skinsList.appendChild(div);
+  });
+}
+
+function setSkin(key) {
+  state.currentSkin = key;
+  carEl.src = state.skinsMeta[key].src;
+}
+
+function checkUnlocks() {
+  Object.entries(state.skinsMeta).forEach(([key, meta])=>{
+    if (!meta.unlocked && state.score >= meta.cost) {
+      meta.unlocked = true;
+      flashMessage(`¡Nuevo skin desbloqueado: ${meta.label}!`);
+      renderSkins();
+    }
+  });
+}
+
+function flashMessage(msg) {
+  const h = document.createElement('div');
+  h.textContent = msg;
+  h.style.position='fixed';
+  h.style.top='20px'; h.style.left='50%'; h.style.transform='translateX(-50%)';
+  h.style.background='var(--accent)'; h.style.color='black'; h.style.padding='0.5rem 1rem';
+  h.style.borderRadius='8px'; h.className='flash';
+  document.body.appendChild(h);
+  setTimeout(()=>h.remove(), 2500);
+}
+
+/* ========= Inicio ========= */
+renderSkins();
+askQuestion();
+updateCarPosition();
+</script>
+</body>
+</html>
